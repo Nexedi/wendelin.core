@@ -1,4 +1,4 @@
-#!/bin/bash -e
+#!/usr/bin/env -S bash -e
 # tfault-run <tfault> <arg> <mustdie>
 # run `<tfault> <arg>` and verify that it produces correct coredump, dieing for
 #   SIGSEGV in function <mustdie>.
@@ -22,18 +22,57 @@ mkdir "$workdir"
 cd "$workdir"
 
 ulimit -c unlimited
-$tfault $arg 2>&1 |tee run.out
 
+"$tfault" "$arg" >run.out 2>&1 &
+pid=$!
+status=0
+wait "$pid" || status=$?
+cat run.out
+
+test "$status" == 139                   || die "expected SIGSEGV (139), got exit status $status"
 grep -q "^# going to fault" run.out     || die "test didn't run to faulting point"
 if [ $mustdie == "on_pagefault" ]; then
     grep -q "dump_traceback" run.out    || die "on_pagefault didn't print traceback"
 fi
-test -e core                            || die "no core after run"
+
+core_pattern=$(cat /proc/sys/kernel/core_pattern) || die "cannot read kernel core_pattern"
+case "$core_pattern" in
+    core|core.%p)
+        if [ -f "core.$pid" ]; then
+            mv "core.$pid" core
+        fi
+        ;;
+
+    '|'*systemd-coredump*)
+        command -v coredumpctl >/dev/null || die "coredumpctl not available"
+
+        for ((i=0; i<10; i++)); do
+            if coredumpctl --no-pager dump "$pid" --output=core >/dev/null 2>&1
+            then
+                break
+            fi
+            sleep 0.2
+        done
+        ;;
+
+    *)
+        die "unsupported core_pattern: $core_pattern"
+        ;;
+esac
+
+test -e core                            || die "no core after run (core_pattern: $core_pattern)"
 gdb -q -batch $tfault core >core.info   || die "can't gdb(core)"
 grep -q "Program terminated with signal SIGSEGV, Segmentation fault." core.info || die "not SIGSEGV"
 
+# GDB may print frame #0 with or without the address:
 # #0  0x00000000004031ae in doublefault_loadblk (file=0x7fff0f25d9c0, blk=0, buf=0x7ff85a553000) at t/tfault.c:93
-diefunc=$(grep '^#0' core.info | awk '{print $4}')
+# #0  on_pagefault (file=0x7fff0f25d9c0, blk=0, buf=0x7ff85a553000) at bigfile/pagefault.c:175
+diefunc=$(grep '^#0 ' core.info | awk '{
+    if ($2 ~ /^0x/ && $3 == "in")
+        print $4
+    else
+        print $2
+}')
 test -n "$diefunc" || die "can't extract diefunc"
 
 test "$diefunc" == "$mustdie"   || die "must die in $mustdie, died in $diefunc"
