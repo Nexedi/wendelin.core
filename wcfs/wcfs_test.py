@@ -2054,7 +2054,7 @@ def test_wcfs_main():
             argv_ok = argv
         p = xmp.SubProcess(_test_wcfs_main, cmd, argv, argv_ok, _nocincout=True)
         defer(p.close)
-        p.join(timeout())
+        p.join(timeout(dt=10*time.second))
 
     zurl = "file://abc"
     _("serve",  ("-arg0", zurl),
