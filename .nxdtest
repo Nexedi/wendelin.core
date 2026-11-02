@@ -9,7 +9,11 @@ if PY2:
 
 # test.t & friends unit-test core of UVMM and are Go-, Python- and ZODB-storage independent.
 # we don't run test.vg* because there is currently no valgrind on SlapOS.
-for kind in ['t', 'fault', 'asan', 'tsan']:
+# we don't run test.asan / test.tsan because the gcc used on SlapOS is
+# built with --disable-libsanitizer and provides no libasan/libtsan runtime [1].
+#
+# [1] see https://lab.nexedi.com/nexedi/slapos/-/commit/fdf919791
+for kind in ['t', 'fault']:
     t = 'test.%s' % kind
     envadj = {}
 
