@@ -419,11 +419,20 @@ def zstor_2zurl(zstor):
 
         if app.ssl:
             q = urlparse.quote_plus
-            try:  # BBB: Backward compatibility with NEO/py before cb41350de
+            # NEO/py provided the credentials in 2 different ways: as
+            # app.ssl_credentials since 17af7f27 and as app.ssl.ca/.cert/.key
+            # since cb41350d. Both have to be supported as long as NEO/py
+            # predating cb41350d are in use, and which one is in use can only
+            # be told by commit, not by version: NEO/py reports 1.12.0 both at
+            # v1.12(2019) and on master.
+            #
+            # https://lab.nexedi.com/nexedi/neoppod/-/commit/17af7f27
+            # https://lab.nexedi.com/nexedi/neoppod/-/commit/cb41350d
+            neo_ssl = app.ssl
+            if hasattr(neo_ssl, "ca"): # NEO/py >= cb41350d
+                ca, cert, key = neo_ssl.ca, neo_ssl.cert, neo_ssl.key
+            else:                      # NEO/py 17af7f27..cb41350d
                 ca, cert, key = app.ssl_credentials
-            except AttributeError:
-                ssl = app.ssl
-                ca, cert, key = ssl.ca, ssl.cert, ssl.key
             u += "?ca=%s&cert=%s&key=%s" % (q(ca), q(cert), q(key))
 
         return u
