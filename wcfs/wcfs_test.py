@@ -2179,7 +2179,9 @@ def test_wcfs_permissions(groupshare, monkeypatch):
                         "--map-groups=auto",  # xgid=1...     -> subgid range allowed for current user
                         "--setuid=%d" % uctx.xuid, "--setgid=%d" % uctx.xgid]
             argv += ["cat", path]
-            p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env={'LANG':'C'})
+            env = os.environ.copy()
+            env['LC_ALL'] = 'C'
+            p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
             def _():
                 if p.returncode is None:
                     p.wait()
