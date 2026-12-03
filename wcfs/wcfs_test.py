@@ -2180,7 +2180,7 @@ def test_wcfs_permissions(groupshare, monkeypatch):
                         "--setuid=%d" % uctx.xuid, "--setgid=%d" % uctx.xgid]
             argv += ["cat", path]
             env = os.environ.copy()
-            env['LANG'] = 'C'
+            env['LC_ALL'] = 'C'
             p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
             def _():
                 if p.returncode is None:
